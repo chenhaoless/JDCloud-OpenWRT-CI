@@ -14,3 +14,10 @@ CONFIG_PACKAGE_ath11k-firmware-ipq6018=n
 CONFIG_PACKAGE_ath11k-firmware-ipq6018-ddwrt=n
 CONFIG_PACKAGE_ath11k-firmware-qcn9074=n
 CONFIG_PACKAGE_ath11k-firmware-qcn9074-ddwrt=n
+# 仅本机型启用：OpenClash
+# 依赖由包自身声明自动带入（dnsmasq-full / ruby / ruby-yaml / kmod-tun /
+# kmod-nft-tproxy / curl / ca-bundle / ip-full / unzip / luci-compat 等）
+CONFIG_PACKAGE_luci-app-openclash=y
+# 同时打入 Meta(mihomo) 内核（aarch64 core，约 12.8MB），刷完即可用；
+# 不想内置就改成 =n，届时在 LuCI 里手动上传内核。
+CONFIG_LUCI_APP_OPENCLASH_INCLUDE_CORE=y
