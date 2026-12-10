@@ -79,6 +79,9 @@ UPDATE_PACKAGE "timecontrol" "sirpdboy/luci-app-timecontrol" "main"
 
 UPDATE_PACKAGE "stuntman" "muink/openwrt-stuntman" "master"
 
+# eMMC 健康检测：仓库根目录就是包本体（标准 package.mk 格式），直接克隆到 package/ 下即可被扫描到
+UPDATE_PACKAGE "emmc-health" "adminchenyu/eMMC-Health" "main" "" "luci-app-emmc-health"
+
 UPDATE_PACKAGE "airpi3000m-fancontrol" "LianXia233/luci-app-airpi3000m-fancontrol" "main"
 UPDATE_PACKAGE "chfs" "LianXia233/luci-app-chfs" "main"
 UPDATE_PACKAGE "fm350" "LianXia233/luci-app-fm350" "main"

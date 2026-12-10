@@ -34,3 +34,17 @@ FIX "theme-argon" "$ARGON_FILE" sed -i "s/primary '.*'/primary '#31a1a1'/g; s/'0
 AURORA_PATH="$PACKAGE_PATH/luci-app-aurora-config/root/usr/share/aurora"
 FIX "theme-aurora" "$AURORA_PATH" find "$AURORA_PATH" -type f -name '*.template' -exec sed -i \
 	"s/nav_type '.*'/nav_type 'dropdown'/g; s/struct_radius_base '.*'/struct_radius_base '0.125rem'/g" {} +
+
+#eMMC-Health：上游 DEPENDS 写了 +luci-js-deps，但 immortalwrt 的 luci feed 里没有这个包，
+#留着会让 defconfig 静默丢弃整个插件；该视图只 require view / fs 两个核心模块，不需要它
+EMMC_MAKEFILE="$PACKAGE_PATH/eMMC-Health/Makefile"
+if [ ! -f "$EMMC_MAKEFILE" ]; then
+	echo "emmc-health: 未找到 $EMMC_MAKEFILE，克隆可能失败" >&2
+	exit 1
+fi
+sed -i '/^[[:space:]]*DEPENDS:/s/ +luci-js-deps//' "$EMMC_MAKEFILE"
+if grep -q 'luci-js-deps' "$EMMC_MAKEFILE"; then
+	echo "emmc-health: luci-js-deps 依赖未被移除" >&2
+	exit 1
+fi
+echo "emmc-health: 已移除本 feed 不存在的 luci-js-deps 依赖"
