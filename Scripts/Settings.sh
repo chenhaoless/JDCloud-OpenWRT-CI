@@ -30,7 +30,9 @@ echo "CONFIG_PACKAGE_luci=y" >> ./.config
 echo "CONFIG_LUCI_LANG_zh_Hans=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-theme-$WRT_THEME=y" >> ./.config
 echo "CONFIG_PACKAGE_luci-app-$WRT_THEME=y" >> ./.config
-echo "CONFIG_PACKAGE_luci-app-$WRT_THEME-config=y" >> ./.config
+# 说明：只有 kucat / aurora 这类另带 -config 子包的主题需要额外的设置页
+# （luci-app-kucat-config、luci-app-aurora-config），vantage 没有这个子包，
+# 所以不再按 luci-app-$WRT_THEME-config 自动追加；需要时去 Config/GENERAL.txt 单独开启。
 
 # 引入私有扩展配置（可选，文件不存在时自动跳过）
 if [ -f "$GITHUB_WORKSPACE/Config/PRIVATE.txt" ]; then
