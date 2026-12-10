@@ -122,6 +122,7 @@ A：`push` 触发只监听 `main` 分支，且只在 `Config/`、`Scripts/`、`.
 ## 与上游工程的差异
 
 - 只保留两款设备的 `Config`，去掉了 MTK / IPQ807X / X86 / Rockchip 等平台。
+- 去掉了 `luci-app-homeproxy`，以及只服务它的 `sing-box` 和 `kmod-nft-queue`；`curl`、`kmod-tun` 这类通用组件仍被其它功能使用，予以保留。
 - 去掉了 `luci-app-gecoosac`、`luci-app-natmapt`、`luci-app-samba4` 三个插件，连同只属于它们的依赖（`gecoosac`、`natmapt`、`samba4-server`）一起关闭，同时不再拉取 `muink/openwrt-natmapt`、`muink/luci-app-natmapt` 两个源。
 - 额外集成了 [adminchenyu/eMMC-Health](https://github.com/adminchenyu/eMMC-Health)（包名 `luci-app-emmc-health`）。上游 `DEPENDS` 里写着 `+luci-js-deps`，但 immortalwrt 的 luci feed 没有这个包，留着会让整个插件被 defconfig 静默丢弃，因此 `Handles.sh` 里会把它从依赖中移除（该视图只用到 `view` / `fs` 两个核心模块）。
 - 用单个 `Build.yml`（`prepare` → 矩阵 `build` → `release`）替代上游的 `WRT-CORE.yml` + `QCA-ALL.yml` 两层调用，逻辑更直白，手动运行可挑设备。
