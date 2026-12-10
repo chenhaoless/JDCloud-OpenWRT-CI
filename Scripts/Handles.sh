@@ -48,3 +48,20 @@ if grep -q 'luci-js-deps' "$EMMC_MAKEFILE"; then
 	exit 1
 fi
 echo "emmc-health: 已移除本 feed 不存在的 luci-js-deps 依赖"
+
+#OpenClash：内置 Meta 内核的构建规则用 shell 变量拼架构名，在这棵 immortalwrt 树上
+#$$ 被多展开了一层，$C 被吃掉，URL 变成 clash-ORE_ARCH.tar.gz → 404 导致编译失败。
+#本工程只有 aarch64 设备，直接把架构写死成 linux-arm64，彻底绕开变量展开问题。
+OPENCLASH_MAKEFILE="$PACKAGE_PATH/luci-app-openclash/Makefile"
+if [ -f "$OPENCLASH_MAKEFILE" ]; then
+	sed -i 's|clash-\$\$CORE_ARCH\.tar\.gz|clash-linux-arm64.tar.gz|; s|-z "\$\$CORE_ARCH"|-z "linux-arm64"|' "$OPENCLASH_MAKEFILE"
+	sed -i 's|-z "\$CORE_ARCH"|-z "linux-arm64"|; s|clash-\$CORE_ARCH\.tar\.gz|clash-linux-arm64.tar.gz|' "$OPENCLASH_MAKEFILE"
+	if grep -q '^CONFIG_LUCI_APP_OPENCLASH_INCLUDE_CORE=y' "$GITHUB_WORKSPACE/Config/JDCloud-RE-CS-07.txt"; then
+		if ! grep -q 'clash-linux-arm64\.tar\.gz' "$OPENCLASH_MAKEFILE"; then
+			echo "openclash: 内核下载地址替换失败，上游 Makefile 可能已改写法" >&2
+			grep -n 'CORE_ARCH' "$OPENCLASH_MAKEFILE" >&2 || true
+			exit 1
+		fi
+		echo "openclash: 内核下载地址已固定为 linux-arm64"
+	fi
+fi
