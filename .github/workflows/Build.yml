@@ -49,11 +49,11 @@ concurrency:
 env:
   # 源码
   WRT_SOURCE: VIKINGYFY/immortalwrt
-  WRT_BRANCH: owrt
+  WRT_BRANCH: OpenWrt
   # 默认主题
   WRT_THEME: vantage
   # 默认主机名
-  WRT_NAME: JDCloud
+  WRT_NAME: JDC_OPrt6yu
   # 默认 WIFI 名称
   WRT_SSID: JDCloud
   # 默认 WIFI 密码
