@@ -65,3 +65,13 @@ if [ -f "$OPENCLASH_MAKEFILE" ]; then
 		echo "openclash: 内核下载地址已固定为 linux-arm64"
 	fi
 fi
+
+#Vantage 仪表盘“下行/下载”恒为 0（ipq60xx DSA + PPE 硬件转发）：
+#model.js 在 DSA 端口带 hw-tc-offload 时改用 conduit（CPU 口 eth0）的计数器，
+#但 PPE 把转发全放在硬件里，eth0 的 rx 只统计慢速路径（实测 3 小时仅 4 KB），
+#于是上行链路的下行速率永远是 0 B/s。改为优先用 WAN 端口自身的计数器，
+#只有端口计数器确实为 0 时才回退到 conduit。
+VANTAGE_MODEL="$PACKAGE_PATH/luci-theme-vantage/luci-app-vantage/htdocs/luci-static/resources/vantage/model.js"
+VANTAGE_ROOT="${GITHUB_WORKSPACE:-$(cd "$(dirname "$0")/.." && pwd)}"
+VANTAGE_PY=$(command -v python3 || command -v python)
+FIX "vantage-dsa-conduit" "$VANTAGE_MODEL" "$VANTAGE_PY" "$VANTAGE_ROOT/Scripts/PatchVantageDsaConduit.py" "$VANTAGE_MODEL"
