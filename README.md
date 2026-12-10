@@ -122,6 +122,7 @@ A：`push` 触发只监听 `main` 分支，且只在 `Config/`、`Scripts/`、`.
 ## 与上游工程的差异
 
 - 只保留两款设备的 `Config`，去掉了 MTK / IPQ807X / X86 / Rockchip 等平台。
+- 去掉了 `luci-app-gecoosac`、`luci-app-natmapt`、`luci-app-samba4` 三个插件，连同只属于它们的依赖（`gecoosac`、`natmapt`、`samba4-server`）一起关闭，同时不再拉取 `muink/openwrt-natmapt`、`muink/luci-app-natmapt` 两个源。
 - 用单个 `Build.yml`（`prepare` → 矩阵 `build` → `release`）替代上游的 `WRT-CORE.yml` + `QCA-ALL.yml` 两层调用，逻辑更直白，手动运行可挑设备。
 - 去掉了编译耗时报告（`build-reports`）相关脚本与产物。
 - `Clean.yml` 保留最近 2 个 Release 和最近 3 天运行记录，避免仓库被历史固件占满。

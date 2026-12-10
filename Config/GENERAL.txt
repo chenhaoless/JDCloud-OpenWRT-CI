@@ -2,12 +2,16 @@
 CONFIG_PACKAGE_luci-app-homeproxy=y
 #增加插件
 CONFIG_PACKAGE_luci-app-autoreboot=y
-CONFIG_PACKAGE_luci-app-gecoosac=y
 CONFIG_PACKAGE_luci-app-diskmanager=y
-CONFIG_PACKAGE_luci-app-natmapt=y
-CONFIG_PACKAGE_luci-app-samba4=y
 CONFIG_PACKAGE_luci-app-upnp=y
 CONFIG_PACKAGE_luci-app-wolultra=y
+#移除插件及其专属依赖（gecoosac / natmapt / samba4-server 不再参与编译）
+CONFIG_PACKAGE_luci-app-gecoosac=n
+CONFIG_PACKAGE_gecoosac=n
+CONFIG_PACKAGE_luci-app-natmapt=n
+CONFIG_PACKAGE_natmapt=n
+CONFIG_PACKAGE_luci-app-samba4=n
+CONFIG_PACKAGE_samba4-server=n
 #删除插件
 CONFIG_PACKAGE_luci-app-attendedsysupgrade=n
 CONFIG_PACKAGE_luci-app-wol=n
