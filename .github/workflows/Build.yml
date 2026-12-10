@@ -49,7 +49,7 @@ concurrency:
 env:
   # 源码
   WRT_SOURCE: VIKINGYFY/immortalwrt
-  WRT_BRANCH: OpenWrt
+  WRT_BRANCH: owrt
   # 默认主题
   WRT_THEME: vantage
   # 默认主机名
