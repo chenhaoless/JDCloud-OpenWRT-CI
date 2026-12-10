@@ -127,6 +127,7 @@ A：`push` 触发只监听 `main` 分支，且只在 `Config/`、`Scripts/`、`.
 - 去掉了 `luci-app-gecoosac`、`luci-app-natmapt`、`luci-app-samba4` 三个插件，连同只属于它们的依赖（`gecoosac`、`natmapt`、`samba4-server`）一起关闭，同时不再拉取 `muink/openwrt-natmapt`、`muink/luci-app-natmapt` 两个源。
 - 额外集成了 [adminchenyu/eMMC-Health](https://github.com/adminchenyu/eMMC-Health)（包名 `luci-app-emmc-health`）。上游 `DEPENDS` 里写着 `+luci-js-deps`，但 immortalwrt 的 luci feed 没有这个包，留着会让整个插件被 defconfig 静默丢弃，因此 `Handles.sh` 里会把它从依赖中移除（该视图只用到 `view` / `fs` 两个核心模块）。
 - 用单个 `Build.yml`（`prepare` → 矩阵 `build` → `release`）替代上游的 `WRT-CORE.yml` + `QCA-ALL.yml` 两层调用，逻辑更直白，手动运行可挑设备。
+- 修掉 Vantage 仪表盘（`admin/dashboard`）「下行/下载」恒为 0 B/s 的问题，RE-CS-07（ipq60xx）上必现：`luci-app-vantage` 的 `model.js` 在 DSA 端口带 `hw-tc-offload` 时会把上行链路的计数器换成 conduit（CPU 口 `eth0`），而 PPE/NSS 硬件转发让 `eth0` 的 rx 只统计慢速路径（本机实测 3 小时只有 4 KB），端口自己的 `wan` 计数却正常。`Handles.sh` 编译前会调用 `Scripts/PatchVantageDsaConduit.py`，改为优先读 WAN 端口自身的计数器，只有端口计数器为 0 时才回退到 conduit；已装机的设备改 `/www/luci-static/resources/vantage/model.js` 后 Ctrl+F5 即可。
 - 去掉了编译耗时报告（`build-reports`）相关脚本与产物。
 - `Clean.yml` 保留最近 2 个 Release 和最近 3 天运行记录，避免仓库被历史固件占满。
 - 构建、缓存、发布的核心步骤与脚本沿用上游，便于对照排查。
