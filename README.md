@@ -4,8 +4,8 @@
 
 | 设备型号 | 商品名 | 平台 | 源码中的设备名 |
 | --- | --- | --- | --- |
-| JDCloud RE-CS-07 | 京东云无线宝 AX6600 | qualcommax / ipq60xx | `jdcloud_re-cs-07` |
-| JDCloud RE-SS-01 | 京东云无线宝 AX1800 Pro | qualcommax / ipq60xx | `jdcloud_re-ss-01` |
+| JDCloud RE-CS-07 | 京东云无线宝 太乙er1 | qualcommax / ipq60xx | `jdcloud_re-cs-07` |
+| JDCloud RE-SS-01 | 京东云无线宝 亚瑟 | qualcommax / ipq60xx | `jdcloud_re-ss-01` |
 
 默认源码：[VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt)（`owrt` 分支），即上游工程使用的源码。
 
