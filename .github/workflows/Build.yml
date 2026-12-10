@@ -1,0 +1,406 @@
+# SPDX-License-Identifier: MIT
+# 基于 chenhaoless/OpenWRT-CI 精简：仅编译 JDCloud RE-CS-07 与 JDCloud RE-SS-01
+name: Build
+
+on:
+  # 手动编译
+  workflow_dispatch:
+    inputs:
+      DEVICE:
+        description: '选择要编译的设备'
+        required: true
+        default: ALL
+        type: choice
+        options:
+          - ALL
+          - RE-CS-07
+          - RE-SS-01
+      PACKAGE:
+        description: '临时追加软件包配置，多条请用换行分隔'
+        required: false
+        type: string
+      TEST:
+        description: '仅输出配置文件，不编译固件'
+        required: false
+        default: false
+        type: boolean
+  # 自动编译：每天 05:13（UTC+8）
+  schedule:
+    - cron: '13 21 * * *'
+  # 推送编译：配置或脚本变化时
+  push:
+    branches:
+      - main
+    paths:
+      - 'Config/**'
+      - 'Scripts/**'
+      - '.github/scripts/**'
+      - '.github/workflows/Build.yml'
+
+# CI 权限
+permissions:
+  contents: write
+
+# 同一时间只跑一条流水线，避免缓存互相覆盖
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # 源码
+  WRT_SOURCE: VIKINGYFY/immortalwrt
+  WRT_BRANCH: owrt
+  # 默认主题
+  WRT_THEME: vantage
+  # 默认主机名
+  WRT_NAME: JDCloud
+  # 默认 WIFI 名称
+  WRT_SSID: JDCloud
+  # 默认 WIFI 密码
+  WRT_WORD: '12345678'
+  # 默认管理地址
+  WRT_IP: 192.168.10.1
+  # 默认密码，仅作提示
+  WRT_PW: 无
+
+jobs:
+  # 解析本次要编译的设备列表
+  prepare:
+    name: Prepare
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.device.outputs.matrix }}
+      date: ${{ steps.device.outputs.date }}
+      tag: ${{ steps.device.outputs.tag }}
+    steps:
+      - name: Resolve Devices
+        id: device
+        run: |
+          set -euo pipefail
+          DEVICE="${{ inputs.DEVICE || 'ALL' }}"
+          DATE=$(TZ=UTC-8 date +"%Y.%m.%d-%H.%M")
+
+          case "$DEVICE" in
+            RE-CS-07)
+              LIST='[{"device":"RE-CS-07","config":"JDCloud-RE-CS-07","wifi":"WIFI-NO"}]'
+              ;;
+            RE-SS-01)
+              LIST='[{"device":"RE-SS-01","config":"JDCloud-RE-SS-01","wifi":"WIFI-YES"}]'
+              ;;
+            *)
+              LIST='[{"device":"RE-CS-07","config":"JDCloud-RE-CS-07","wifi":"WIFI-NO"},{"device":"RE-SS-01","config":"JDCloud-RE-SS-01","wifi":"WIFI-YES"}]'
+              ;;
+          esac
+
+          echo "matrix={\"include\":$LIST}" >> "$GITHUB_OUTPUT"
+          echo "date=$DATE" >> "$GITHUB_OUTPUT"
+          echo "tag=JDCloud-$DATE" >> "$GITHUB_OUTPUT"
+          echo "devices: $LIST"
+
+  # 逐设备编译
+  build:
+    name: ${{ matrix.device }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    env:
+      WRT_DEVICE: ${{ matrix.device }}
+      WRT_CONFIG: ${{ matrix.config }}
+      WRT_WIFI: ${{ matrix.wifi }}
+      WRT_PACKAGE: ${{ inputs.PACKAGE }}
+      WRT_TEST: ${{ inputs.TEST || false }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Initialize Environment
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          set -euo pipefail
+          # 释放根分区空间
+          sudo apt-get -yqq purge firefox >/dev/null 2>&1 || true
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/share/boost /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+
+          sudo apt-get -yqq update
+          sudo apt-get -yqq install --no-install-recommends \
+            bc bison build-essential bzip2 ca-certificates ccache clang \
+            cmake cpio curl device-tree-compiler dos2unix file flex \
+            g++-multilib gawk gcc-multilib genisoimage gettext git jq \
+            libbpf-dev libclang-dev libdw-dev libelf-dev libncurses-dev libssl-dev lld \
+            llvm ninja-build patch perl pkgconf python3 python3-cryptography \
+            python3-dev python3-packaging python3-pyelftools python3-setuptools qemu-utils rsync swig \
+            unzip wget xz-utils zlib1g-dev zstd
+          sudo apt-get -yqq autoremove --purge
+          sudo apt-get -yqq clean
+
+          sudo timedatectl set-timezone "Asia/Shanghai"
+
+          # 把编译目录放到空间更大的 /mnt 上
+          sudo mkdir -p /mnt/build_wrt
+          sudo chown "$USER":"$USER" /mnt/build_wrt
+          ln -sfn /mnt/build_wrt "$GITHUB_WORKSPACE/wrt"
+
+      - name: Initialization Values
+        run: |
+          set -euo pipefail
+          WRT_TARGET=$(grep -m1 -oP '^CONFIG_TARGET_\K[^=_]+(?=\=y)' "./Config/$WRT_CONFIG.txt")
+          WRT_SUBTARGET=$(grep -m1 -oP "^CONFIG_TARGET_${WRT_TARGET}_\K[^=_]+(?=\=y)" "./Config/$WRT_CONFIG.txt")
+          WRT_CACHE_PREFIX="wrt-${WRT_SOURCE//\//-}-${WRT_BRANCH//\//-}-$WRT_DEVICE"
+
+          {
+            echo "WRT_INFO=${WRT_SOURCE%%/*}"
+            echo "WRT_MARK=${GITHUB_REPOSITORY%%/*}"
+            echo "WRT_DATE=$(TZ=UTC-8 date +"%y.%m.%d-%H.%M.%S")"
+            echo "WRT_TARGET=$WRT_TARGET"
+            echo "WRT_SUBTARGET=$WRT_SUBTARGET"
+            echo "WRT_CACHE_PREFIX=$WRT_CACHE_PREFIX"
+          } >> "$GITHUB_ENV"
+
+          echo "target=$WRT_TARGET/$WRT_SUBTARGET"
+          echo "cache prefix=$WRT_CACHE_PREFIX"
+
+      - name: Clone Source
+        run: |
+          set -euo pipefail
+          git clone --depth=1 --single-branch --branch "$WRT_BRANCH" \
+            "https://github.com/$WRT_SOURCE.git" ./wrt/
+
+          cd ./wrt/
+          WRT_HASH=$(git rev-parse HEAD)
+          echo "WRT_HASH=$WRT_HASH" >> "$GITHUB_ENV"
+          echo "WRT_CACHE_KEY=$WRT_CACHE_PREFIX-$WRT_HASH" >> "$GITHUB_ENV"
+
+          # GitHub Actions 中移除国内下载源
+          MIRRORS="./scripts/projectsmirrors.json"
+          if [ -f "$MIRRORS" ]; then
+            jq -e --tab 'del(.[][] | select(test(".cn/|tencent|aliyun")))' \
+              "$MIRRORS" > "$MIRRORS.tmp"
+            mv -- "$MIRRORS.tmp" "$MIRRORS"
+          fi
+
+      - name: Normalize Scripts
+        run: |
+          find "$GITHUB_WORKSPACE" -maxdepth 3 -type f -iregex ".*\(txt\|sh\)$" \
+            -exec dos2unix {} \; -exec chmod +x {} \;
+
+      - name: Restore Build Cache
+        id: cache
+        if: ${{ !inputs.TEST }}
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ env.WRT_CACHE_KEY }}
+          restore-keys: ${{ env.WRT_CACHE_PREFIX }}-
+          path: |
+            ./wrt/.ccache
+            ./wrt/staging_dir/host*
+            ./wrt/staging_dir/tool*
+
+      - name: Prepare Restored Cache
+        if: ${{ !inputs.TEST && steps.cache.outputs.cache-matched-key != '' }}
+        run: |
+          find "./wrt/staging_dir" -type d -name "stamp" -not -path "*target*" | while read -r DIR; do
+            find "$DIR" -type f -exec touch {} +
+          done
+          mkdir -p ./wrt/tmp
+          echo "1" > ./wrt/tmp/.build
+          echo "restored build cache: ${{ steps.cache.outputs.cache-matched-key }}"
+
+      - name: Update Feeds
+        run: |
+          cd ./wrt/
+
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+
+      - name: Custom Packages
+        run: |
+          cd ./wrt/
+
+          "$GITHUB_WORKSPACE/Scripts/Packages.sh"
+          "$GITHUB_WORKSPACE/Scripts/Handles.sh"
+          "$GITHUB_WORKSPACE/.github/scripts/prepare-i2c-tools.sh"
+
+      - name: Custom Settings
+        run: |
+          set -euo pipefail
+          cd ./wrt/
+
+          cat "$GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt" \
+              "$GITHUB_WORKSPACE/Config/GENERAL.txt" >> .config
+
+          "$GITHUB_WORKSPACE/Scripts/Settings.sh"
+          "$GITHUB_WORKSPACE/.github/scripts/prepare-build-host.sh"
+
+          make defconfig -j"$(nproc)"
+
+          # 校验设备选项确实生效（上游改名时这里会明确报错，而不是编出一个空包）
+          for SYM in $(grep -oP '^CONFIG_TARGET_DEVICE_\S+(?==y)' "$GITHUB_WORKSPACE/Config/$WRT_CONFIG.txt"); do
+            if ! grep -qx "$SYM=y" .config; then
+              echo "设备配置未生效：$SYM" >&2
+              exit 1
+            fi
+            echo "设备配置已生效：$SYM"
+          done
+
+          echo "--- 关键配置 ---"
+          grep -E '^CONFIG_TARGET_(qualcommax|DEVICE)' .config || true
+
+          make clean -j"$(nproc)"
+
+      - name: Prepare Rust Toolchain
+        if: ${{ !inputs.TEST }}
+        run: |
+          cd ./wrt/
+
+          "$GITHUB_WORKSPACE/.github/scripts/prepare-rust.sh"
+
+      - name: Download Packages
+        if: ${{ !inputs.TEST }}
+        run: |
+          cd ./wrt/
+
+          make download -j"$(nproc)" || make download -j1 V=s
+
+      - name: Compile Firmware
+        if: ${{ !inputs.TEST }}
+        run: |
+          cd ./wrt/
+
+          make -j"$(nproc)" || make -j1 V=s
+
+      - name: Save Build Cache
+        if: ${{ !inputs.TEST && success() && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ env.WRT_CACHE_KEY }}
+          path: |
+            ./wrt/.ccache
+            ./wrt/staging_dir/host*
+            ./wrt/staging_dir/tool*
+
+      - name: Collect Config
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          cd ./wrt/
+
+          OUT="$GITHUB_WORKSPACE/upload"
+          mkdir -p "$OUT"
+
+          cp -f .config "$OUT/Config-$WRT_CONFIG-$WRT_INFO-$WRT_BRANCH-$WRT_DATE.txt"
+
+          KERNEL=$(grep -hm1 '^kernel - ' "./bin/targets/$WRT_TARGET/$WRT_SUBTARGET/"*.manifest 2>/dev/null || true)
+          {
+            echo "设备：$WRT_DEVICE（$WRT_NAME）"
+            echo "配置：Config/$WRT_CONFIG.txt + Config/GENERAL.txt"
+            echo "源码：https://github.com/$WRT_SOURCE"
+            echo "分支：${WRT_BRANCH:-unknown}"
+            echo "提交：${WRT_HASH:-unknown}"
+            echo "平台：$WRT_TARGET/$WRT_SUBTARGET"
+            echo "内核：${KERNEL:-unknown}"
+            echo "编译：${WRT_DATE}（UTC+8）"
+          } > "$OUT/BUILD-INFO-$WRT_DEVICE.txt"
+
+      - name: Collect Firmware
+        if: ${{ !inputs.TEST && success() }}
+        run: |
+          set -euo pipefail
+          cd ./wrt/
+
+          OUT="$GITHUB_WORKSPACE/upload"
+          SRC="./bin/targets/$WRT_TARGET/$WRT_SUBTARGET"
+          mkdir -p "$OUT"
+
+          # 只收集固件与软件包清单，文件名已带设备名，不会在汇总 Release 时冲突
+          find "$SRC" -maxdepth 1 -type f \( -name '*.bin' -o -name '*.manifest' \) \
+            -exec cp -f {} "$OUT/" \;
+
+          # 生成校验值（没有匹配文件时也不会中断）
+          (
+            cd "$OUT"
+            find . -maxdepth 1 -type f \( -name '*.bin' -o -name '*.manifest' \) \
+              -printf '%f\n' | LC_ALL=C sort | xargs -r sha256sum > "SHA256SUMS-$WRT_DEVICE.txt"
+          )
+
+          COUNT=$(find "$OUT" -maxdepth 1 -type f -name '*.bin' | wc -l)
+          if [ "$COUNT" -lt 1 ]; then
+            echo "没有找到 $WRT_DEVICE 的固件产物，请检查编译日志" >&2
+            exit 1
+          fi
+
+          ls -lh "$OUT"
+
+      - name: Upload Firmware
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ matrix.device }}-${{ needs.prepare.outputs.date }}
+          path: ./upload/
+          if-no-files-found: warn
+          retention-days: 15
+
+  # 汇总两款设备的固件，发布到同一个 Release
+  release:
+    name: Release
+    needs: [prepare, build]
+    if: ${{ !cancelled() && !inputs.TEST }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Firmware
+        uses: actions/download-artifact@v8
+        with:
+          pattern: firmware-*
+          path: release
+          merge-multiple: true
+
+      - name: Check Assets
+        id: check
+        run: |
+          COUNT=$(find release -maxdepth 1 -type f -name '*.bin' | wc -l)
+          echo "count=$COUNT" >> "$GITHUB_OUTPUT"
+          ls -lh release || true
+          echo "firmware files: $COUNT"
+
+      - name: Publish Release
+        if: ${{ steps.check.outputs.count != '0' }}
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
+          name: ${{ needs.prepare.outputs.tag }}
+          files: release/*
+          fail_on_unmatched_files: false
+          body: |
+            京东云无线宝 OpenWrt 固件，一次编译最多包含两款设备：
+
+            | 设备 | 商品名 | 平台 |
+            | --- | --- | --- |
+            | JDCloud RE-CS-07 | 京东云无线宝 AX6600 | qualcommax / ipq60xx |
+            | JDCloud RE-SS-01 | 京东云无线宝 AX1800 Pro | qualcommax / ipq60xx |
+
+            文件说明：
+            - `*-squashfs-factory.bin`：U-Boot 恢复模式刷入（首次刷机用这个）
+            - `*-squashfs-sysupgrade.bin`：已经是 OpenWrt 时后台升级用
+            - `*.manifest`：固件内的软件包清单
+            - `SHA256SUMS-RE-*.txt`：对应设备的校验值
+            - `BUILD-INFO-RE-*.txt`：源码、提交、平台、内核与编译时间
+            - `Config-*.txt`：本次实际生效的完整配置
+
+            源码：https://github.com/${{ env.WRT_SOURCE }}（分支 `${{ env.WRT_BRANCH }}`）
+            管理地址：${{ env.WRT_IP }}
+            登录密码：${{ env.WRT_PW }}
+            WIFI 名称：${{ env.WRT_SSID }}
+            WIFI 密码：${{ env.WRT_WORD }}
+
+            注意：
+            - 如果本次只有一款设备编译成功，这里就只会有该设备的固件。
+            - RE-CS-07 上游 DTS 暂无无线节点，固件为有线版本，无线驱动未打包。
+            - 刷机有风险，请先确认设备型号再动手。
