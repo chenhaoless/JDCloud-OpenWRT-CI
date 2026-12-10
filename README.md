@@ -1,6 +1,6 @@
 # JDCloud OpenWRT CI
 
-基于 [chenhaoless/OpenWRT-CI](https://github.com/chenhaoless/OpenWRT-CI) 精简而来的云编译工程，**只编译两款设备**：
+基于 [chenhaoless/OpenWRT-CI](https://github.com/chenhaoless/OpenWRT-CI) 精简而来的云编译工程，**只编译自用的两款设备**：
 
 | 设备型号 | 商品名 | 平台 | 源码中的设备名 |
 | --- | --- | --- | --- |
