@@ -1,10 +1,10 @@
 # JDCloud OpenWRT CI
 
-基于 [chenhaoless/OpenWRT-CI](https://github.com/chenhaoless/OpenWRT-CI) 精简而来的云编译工程，**只编译两款设备**：
+基于 [VIKINGYFY/OpenWRT-CI)(https://github.com/VIKINGYFY/OpenWRT-CI) 精简而来的云编译工程，**只编译两款设备**：
 
 | 设备型号 | 商品名 | 平台 | 源码中的设备名 |
 | --- | --- | --- | --- |
-| JDCloud RE-CS-07 | 京东云无线宝 AX6600 | qualcommax / ipq60xx | `jdcloud_re-cs-07` |
+| JDCloud RE-CS-07 | 京东云无线宝 太乙er1 | qualcommax / ipq60xx | `jdcloud_re-cs-07` |
 | JDCloud RE-SS-01 | 京东云无线宝 AX1800 Pro | qualcommax / ipq60xx | `jdcloud_re-ss-01` |
 
 默认源码：[VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt)（`owrt` 分支），即上游工程使用的源码。
@@ -134,7 +134,7 @@ A：`push` 触发只监听 `main` 分支，且只在 `Config/`、`Scripts/`、`.
 
 ## 致谢与许可
 
-- 工程结构与编译脚本来源于 [chenhaoless/OpenWRT-CI](https://github.com/chenhaoless/OpenWRT-CI)（作者 VIKINGYFY），MIT 许可。
+- 工程结构与编译脚本来源于 [VIKINGYFY/OpenWRT-CI](https://github.com/VIKINGYFY/OpenWRT-CI)（作者 VIKINGYFY），MIT 许可。
 - 固件源码：[VIKINGYFY/immortalwrt](https://github.com/VIKINGYFY/immortalwrt)、[immortalwrt](https://github.com/immortalwrt/immortalwrt)。
 
 本项目同样以 MIT 许可发布，详见 [LICENSE](LICENSE)。
