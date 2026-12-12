@@ -23,7 +23,7 @@ jobs:
         with:
           gh_token: ${{ secrets.GITHUB_TOKEN }}
           delete_releases: true
-          # 保留最近 2 个 Release（两款设备各一份）
+          # 保留最近 1 个 Release（两款设备各一份）
           releases_keep_latest: 1
           delete_tags: true
           delete_workflows: true
