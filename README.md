@@ -74,17 +74,15 @@ CONFIG_PACKAGE_luci-app-mosdns=y
 
 ## 产物说明
 
-每个 Release 里包含两款设备共三份固件的文件（文件名本身带设备名/版本，不会混淆）：
+每个 Release 里只保留固件文件（文件名本身带设备名/版本，不会混淆）：
 
 | 文件 | 用途 |
 | --- | --- |
 | `*-squashfs-factory.bin` | U-Boot 恢复模式刷入，首次刷机用这个 |
 | `*-squashfs-sysupgrade.bin` | 已经是 OpenWrt 时，LuCI 后台升级用 |
 | `*-nowifi.bin` | RE-SS-01 无 WiFi 版本固件（文件名带 `-nowifi` 后缀，未打包 ath11k 无线驱动与固件） |
-| `*.manifest` | 该固件包含的软件包清单 |
-| `SHA256SUMS-<设备>.txt` | 校验值 |
-| `BUILD-INFO-<设备>.txt` | 源码、分支、提交、平台、内核、编译时间 |
-| `Config-*.txt` | 本次实际生效的完整 `.config` |
+
+> 软件包清单、`SHA256SUMS-<设备>.txt`、`BUILD-INFO-<设备>.txt` 与本次实际生效的完整 `.config` 仍会保留在对应 Actions 运行的 artifact 中，不发布到 Release。
 
 刷机大致流程（**以你手上 U-Boot 页面的说明为准**）：
 

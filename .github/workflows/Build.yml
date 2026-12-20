@@ -390,7 +390,7 @@ jobs:
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
           name: ${{ needs.prepare.outputs.tag }}
-          files: release/*
+          files: release/*.bin
           fail_on_unmatched_files: false
           body: |
             京东云无线宝 OpenWrt 固件，一次编译最多包含两款设备、三份固件（RE-SS-01 分 WiFi / 无 WiFi 两个版本）：
@@ -405,10 +405,6 @@ jobs:
             - `*-squashfs-factory.bin`：U-Boot 恢复模式刷入（首次刷机用这个）
             - `*-squashfs-sysupgrade.bin`：已经是 OpenWrt 时后台升级用
             - `*-nowifi.bin`：RE-SS-01 无 WiFi 版本固件（未打包 ath11k 无线驱动与固件）
-            - `*.manifest`：固件内的软件包清单
-            - `SHA256SUMS-RE-*.txt`：对应设备的校验值
-            - `BUILD-INFO-RE-*.txt`：源码、提交、平台、内核与编译时间
-            - `Config-*.txt`：本次实际生效的完整配置
 
             源码：https://github.com/${{ env.WRT_SOURCE }}（分支 `${{ env.WRT_BRANCH }}`）
             管理地址：${{ env.WRT_IP }}
