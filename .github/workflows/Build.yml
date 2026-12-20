@@ -15,6 +15,7 @@ on:
           - ALL
           - RE-CS-07
           - RE-SS-01
+          - RE-SS-01-NOWIFI
       PACKAGE:
         description: '临时追加软件包配置，多条请用换行分隔'
         required: false
@@ -82,13 +83,16 @@ jobs:
 
           case "$DEVICE" in
             RE-CS-07)
-              LIST='[{"device":"RE-CS-07","config":"JDCloud-RE-CS-07","wifi":"WIFI-NO"}]'
+              LIST='[{"device":"RE-CS-07","config":"JDCloud-RE-CS-07","wifi":"WIFI-NO","suffix":""}]'
               ;;
             RE-SS-01)
-              LIST='[{"device":"RE-SS-01","config":"JDCloud-RE-SS-01","wifi":"WIFI-YES"}]'
+              LIST='[{"device":"RE-SS-01","config":"JDCloud-RE-SS-01","wifi":"WIFI-YES","suffix":""}]'
+              ;;
+            RE-SS-01-NOWIFI)
+              LIST='[{"device":"RE-SS-01-NOWIFI","config":"JDCloud-RE-SS-01-NoWiFi","wifi":"WIFI-NO","suffix":"-nowifi"}]'
               ;;
             *)
-              LIST='[{"device":"RE-CS-07","config":"JDCloud-RE-CS-07","wifi":"WIFI-NO"},{"device":"RE-SS-01","config":"JDCloud-RE-SS-01","wifi":"WIFI-YES"}]'
+              LIST='[{"device":"RE-CS-07","config":"JDCloud-RE-CS-07","wifi":"WIFI-NO","suffix":""},{"device":"RE-SS-01","config":"JDCloud-RE-SS-01","wifi":"WIFI-YES","suffix":""},{"device":"RE-SS-01-NOWIFI","config":"JDCloud-RE-SS-01-NoWiFi","wifi":"WIFI-NO","suffix":"-nowifi"}]'
               ;;
           esac
 
@@ -112,6 +116,7 @@ jobs:
       WRT_DEVICE: ${{ matrix.device }}
       WRT_CONFIG: ${{ matrix.config }}
       WRT_WIFI: ${{ matrix.wifi }}
+      WRT_FILE_SUFFIX: ${{ matrix.suffix }}
       WRT_PACKAGE: ${{ inputs.PACKAGE }}
       WRT_TEST: ${{ inputs.TEST || false }}
     steps:
@@ -322,6 +327,15 @@ jobs:
           find "$SRC" -maxdepth 1 -type f \( -name '*.bin' -o -name '*.manifest' \) \
             -exec cp -f {} "$OUT/" \;
 
+          # RE-SS-01 无 WiFi 版与 WiFi 版使用同一设备名，重命名产物以区分并避免 Release 汇总冲突
+          if [ -n "${WRT_FILE_SUFFIX:-}" ]; then
+            for FILE in "$OUT"/*.bin "$OUT"/*.manifest; do
+              [ -e "$FILE" ] || continue
+              BASE=$(basename "$FILE")
+              mv -f "$FILE" "$OUT/${BASE%.*}${WRT_FILE_SUFFIX}.${BASE##*.}"
+            done
+          fi
+
           # 生成校验值（没有匹配文件时也不会中断）
           (
             cd "$OUT"
@@ -379,16 +393,18 @@ jobs:
           files: release/*
           fail_on_unmatched_files: false
           body: |
-            京东云无线宝 OpenWrt 固件，一次编译最多包含两款设备：
+            京东云无线宝 OpenWrt 固件，一次编译最多包含两款设备、三份固件（RE-SS-01 分 WiFi / 无 WiFi 两个版本）：
 
-            | 设备 | 商品名 | 平台 |
-            | --- | --- | --- |
-            | JDCloud RE-CS-07 | 京东云无线宝 AX6600 | qualcommax / ipq60xx |
-            | JDCloud RE-SS-01 | 京东云无线宝 AX1800 Pro | qualcommax / ipq60xx |
+            | 设备 | 版本 | 商品名 | 平台 |
+            | --- | --- | --- | --- |
+            | JDCloud RE-CS-07 | 无 WiFi | 京东云无线宝 AX6600 | qualcommax / ipq60xx |
+            | JDCloud RE-SS-01 | WiFi | 京东云无线宝 AX1800 Pro | qualcommax / ipq60xx |
+            | JDCloud RE-SS-01 | 无 WiFi | 京东云无线宝 AX1800 Pro | qualcommax / ipq60xx |
 
             文件说明：
             - `*-squashfs-factory.bin`：U-Boot 恢复模式刷入（首次刷机用这个）
             - `*-squashfs-sysupgrade.bin`：已经是 OpenWrt 时后台升级用
+            - `*-nowifi.bin`：RE-SS-01 无 WiFi 版本固件（未打包 ath11k 无线驱动与固件）
             - `*.manifest`：固件内的软件包清单
             - `SHA256SUMS-RE-*.txt`：对应设备的校验值
             - `BUILD-INFO-RE-*.txt`：源码、提交、平台、内核与编译时间
@@ -401,6 +417,7 @@ jobs:
             WIFI 密码：${{ env.WRT_WORD }}
 
             注意：
-            - 如果本次只有一款设备编译成功，这里就只会有该设备的固件。
+            - 如果本次只有部分固件编译成功，这里就只会有成功的那些固件。
             - RE-CS-07 上游 DTS 暂无无线节点，固件为有线版本，无线驱动未打包。
+            - RE-SS-01 无 WiFi 版本（手动单编时选 `RE-SS-01-NOWIFI`），文件名带 `-nowifi` 后缀。
             - 刷机有风险，请先确认设备型号再动手。
