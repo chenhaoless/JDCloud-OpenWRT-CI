@@ -13,12 +13,12 @@
 
 ## 特性
 
-- **矩阵构建**：两款设备各跑一个独立 job，一款失败不影响另一款。
+- **矩阵构建**：两款设备共三份固件（RE-CS-07 无 WiFi、RE-SS-01 WiFi、RE-SS-01 无 WiFi）各跑一个独立 job，互不影响。
 - **构建缓存**：ccache + 交叉编译工具链，按「源码 + 设备」分别缓存，二次编译快很多。
 - **三种触发**：手动运行、每天 05:13（UTC+8）定时、修改 `Config/`、`Scripts/` 后推送。
 - **合并发布**：一次运行把两款设备的固件汇总到同一个 Release（若只有一款成功，就只发布成功的那款）。
 - **仅测试模式**：`TEST=true` 时只产出 `.config`，不编译，用来验证配置改动。
-- **可单编**：手动运行时可只选 RE-CS-07 或 RE-SS-01。
+- **可单编**：手动运行时可只选 RE-CS-07、RE-SS-01（WiFi）或 RE-SS-01-NOWIFI（无 WiFi）。
 
 ## 快速开始
 
@@ -35,7 +35,7 @@
 | --- | --- | --- |
 | 管理地址 / 主机名 / WiFi 名称密码 / 默认主题 | `.github/workflows/Build.yml` 顶部 `env:` | `192.168.10.1` / `JDCloud` / `JDCloud` / `12345678` / `vantage` |
 | 插件、内核模块、编译选项 | `Config/GENERAL.txt` | 见文件内注释 |
-| 只对某款设备生效的选项 | `Config/JDCloud-RE-CS-07.txt`、`Config/JDCloud-RE-SS-01.txt` | 仅平台与设备选择 |
+| 只对某款设备/版本生效的选项 | `Config/JDCloud-RE-CS-07.txt`、`Config/JDCloud-RE-SS-01.txt`、`Config/JDCloud-RE-SS-01-NoWiFi.txt` | 平台与设备选择、RE-SS-01 无 WiFi 关闭 ath11k 驱动 |
 | 第三方插件源 / 打补丁 | `Scripts/Packages.sh`、`Scripts/Handles.sh`、`Scripts/Settings.sh` | 沿用上游 |
 | 私有配置（不入库） | 新建 `Config/PRIVATE.txt`，内容会追加到 `.config` | 不存在则跳过 |
 | 源码与分支 | `Build.yml` 中 `env.WRT_SOURCE`、`env.WRT_BRANCH` | `VIKINGYFY/immortalwrt` / `owrt` |
@@ -64,7 +64,8 @@ CONFIG_PACKAGE_luci-app-mosdns=y
 ├── Config/
 │   ├── GENERAL.txt              # 两款设备共用的插件与内核选项
 │   ├── JDCloud-RE-CS-07.txt     # RE-CS-07 设备选择（无线关闭）
-│   └── JDCloud-RE-SS-01.txt     # RE-SS-01 设备选择
+│   ├── JDCloud-RE-SS-01.txt     # RE-SS-01 设备选择（带 WiFi）
+│   └── JDCloud-RE-SS-01-NoWiFi.txt # RE-SS-01 设备选择（无 WiFi，关闭 ath11k 驱动）
 └── Scripts/
     ├── Packages.sh              # 拉取第三方插件源
     ├── Handles.sh               # 插件打补丁
@@ -73,12 +74,13 @@ CONFIG_PACKAGE_luci-app-mosdns=y
 
 ## 产物说明
 
-每个 Release 里包含两款设备的文件（文件名本身带设备名，不会混淆）：
+每个 Release 里包含两款设备共三份固件的文件（文件名本身带设备名/版本，不会混淆）：
 
 | 文件 | 用途 |
 | --- | --- |
 | `*-squashfs-factory.bin` | U-Boot 恢复模式刷入，首次刷机用这个 |
 | `*-squashfs-sysupgrade.bin` | 已经是 OpenWrt 时，LuCI 后台升级用 |
+| `*-nowifi.bin` | RE-SS-01 无 WiFi 版本固件（文件名带 `-nowifi` 后缀，未打包 ath11k 无线驱动与固件） |
 | `*.manifest` | 该固件包含的软件包清单 |
 | `SHA256SUMS-<设备>.txt` | 校验值 |
 | `BUILD-INFO-<设备>.txt` | 源码、分支、提交、平台、内核、编译时间 |
@@ -91,10 +93,11 @@ CONFIG_PACKAGE_luci-app-mosdns=y
 3. 上传 `*-squashfs-factory.bin`，等待写盘完成并自动重启。
 4. 浏览器打开 `192.168.10.1`（本项目默认地址），首次登录自行设置密码。
 
-## 需要知道的两点
+## 需要知道的几点
 
 1. **RE-CS-07 目前是无线的版本**：上游 `ipq6010-re-cs-07.dts` 尚未包含无线节点，设备配方本身也会剔除 `ath11k` 系列驱动，所以本项目对 RE-CS-07 走「无 WiFi」流程（会打 nowifi DTS 补丁）。等上游补上无线支持后，把 `Config/JDCloud-RE-CS-07.txt` 里的 `=n` 改成 `=y`、并把 `Build.yml` 矩阵里该设备的 `"wifi":"WIFI-NO"` 改成 `"WIFI-YES"` 即可。
-2. **RE-SS-01 走完整 WiFi 流程**，无线驱动由设备配方自动带入。
+2. **RE-SS-01 同时提供 WiFi 与无 WiFi 两个版本**：默认 `ALL` 会一次编译两款设备共三份固件；WiFi 版使用 `Config/JDCloud-RE-SS-01.txt`，无线驱动由设备配方自动带入；无 WiFi 版使用 `Config/JDCloud-RE-SS-01-NoWiFi.txt`，关闭 `ath11k` 系列驱动与固件并走 nowifi DTS 补丁，产物文件名带 `-nowifi` 后缀。
+3. 手动运行 `DEVICE` 可选 `RE-CS-07`、`RE-SS-01`（WiFi）或 `RE-SS-01-NOWIFI`（无 WiFi）；选 `ALL` 则三份全编。如果不想每次自动编译无 WiFi 版，把 `Build.yml` 中 `ALL` 对应矩阵里的 `RE-SS-01-NOWIFI` 项删掉即可。
 
 ## 常见问题
 
