@@ -58,9 +58,7 @@ CONFIG_PACKAGE_luci-app-mosdns=y
 │   │   └── Clean.yml            # 定时清理旧 Release / Tag / 运行记录
 │   └── scripts/
 │       ├── prepare-build-host.sh    # Go / LLVM BPF 工具链准备
-│       ├── prepare-i2c-tools.sh     # i2c-tools 依赖修补
-│       ├── prepare-rust.sh          # Rust 工具链复用
-│       └── rust-prebuilt.mk
+│       └── prepare-i2c-tools.sh     # i2c-tools 依赖修补
 ├── Config/
 │   ├── GENERAL.txt              # 两款设备共用的插件与内核选项
 │   ├── JDCloud-RE-CS-07.txt     # RE-CS-07 设备选择（无线关闭）
